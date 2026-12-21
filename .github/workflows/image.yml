@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: read
-  packages: read
 
 env:
   IMAGE: ghcr.io/richardsamuels/android-runner-image
@@ -27,15 +26,9 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
           df -h /var/lib/docker
-      - &registry
-        name: Authenticate for GHCR layer reuse
-        if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
       - &test
-        name: Build the runner and run offline smoke tests
-        run: make test CACHE_IMAGE="$IMAGE:latest" IMAGE="$IMAGE:sha-$GITHUB_SHA"
+        name: Build and test the runner without network access during smoke tests
+        run: make test IMAGE="$IMAGE:sha-$GITHUB_SHA"
 
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
@@ -48,12 +41,12 @@ jobs:
     steps:
       - *checkout
       - *space
-      - *registry
       - *test
       - name: Publish the tested image
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           trap 'docker logout ghcr.io' EXIT
           tag="$IMAGE:sha-$GITHUB_SHA"
           docker push "$tag"
