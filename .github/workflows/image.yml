@@ -1,0 +1,56 @@
+name: Runner image
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/richardsamuels/android-runner-image
+
+jobs:
+  test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &space
+        name: Make space for the container and Android system image
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+          df -h /var/lib/docker
+      - &test
+        name: Build and test the runner without network access during smoke tests
+        run: make test IMAGE="$IMAGE:sha-$GITHUB_SHA"
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    concurrency: publish-android-runner-image
+    steps:
+      - *checkout
+      - *space
+      - *test
+      - name: Publish the tested image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          tag="$IMAGE:sha-$GITHUB_SHA"
+          docker push "$tag"
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha) == "$GITHUB_SHA" ]]; then
+            docker tag "$tag" "$IMAGE:latest"
+            docker push "$IMAGE:latest"
+          fi
