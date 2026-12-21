@@ -55,3 +55,13 @@ Update the runner tag and digest together. When changing Gradle, update the
 wrapper properties, wrapper JAR checksum and the offline check together.
 Android platform tools, the emulator and Ubuntu packages may change when
 rebuilding without cache. Pin the resulting image digest for deployment.
+
+## CI and publication
+
+GitHub-hosted Ubuntu jobs run for pull requests and pushes to `master` only.
+Pull requests build and test with read-only permissions. After a merge, the
+push job rebuilds and tests the merged commit before logging in to GHCR.
+It pushes `ghcr.io/richardsamuels/android-runner-image:sha-<full-commit-sha>`
+and updates `latest` only if that commit is still the tip of `master`.
+Use the digest printed by the push when updating ARC. Package visibility
+and pull access are managed in GHCR.
