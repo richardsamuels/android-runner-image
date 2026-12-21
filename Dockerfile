@@ -15,8 +15,9 @@ RUN test "$(dpkg --print-architecture)" = amd64 && \
 ENV JAVA_HOME=/opt/jdk ANDROID_HOME=/opt/android-sdk ANDROID_SDK_ROOT=/opt/android-sdk \
     GRADLE_USER_HOME=/home/runner/.gradle FLATCAR_IMAGE=/opt/flatcar/flatcar.img
 ENV PATH="/opt/jdk/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:/opt/android-sdk/emulator:/opt/android-sdk/build-tools/36.0.0:/opt/validation/bin:${PATH}"
-RUN --mount=type=bind,source=tools,target=/tools bash /tools/install.sh
+RUN --mount=type=bind,source=tools/install.sh,target=/install.sh bash /install.sh
 USER runner
 WORKDIR /home/runner
-RUN --mount=type=bind,source=tools,target=/tools bash /tools/android.sh
-RUN --network=none --mount=type=bind,source=tools,target=/tools bash /tools/check.sh
+RUN --mount=type=bind,source=tools/android.sh,target=/android.sh bash /android.sh
+RUN --mount=type=bind,source=tools/gradle.sh,target=/gradle.sh --mount=type=bind,source=tools/gradle-wrapper.properties,target=/gradle-wrapper.properties bash /gradle.sh
+RUN --network=none --mount=type=bind,source=tools/check.sh,target=/check.sh bash /check.sh

@@ -60,8 +60,25 @@ rebuilding without cache. Pin the resulting image digest for deployment.
 
 GitHub-hosted Ubuntu jobs run for pull requests and pushes to `master` only.
 Pull requests build and test with read-only permissions. After a merge, the
-push job rebuilds and tests the merged commit before logging in to GHCR.
+push job rebuilds and tests the merged commit before publishing to GHCR.
 It pushes `ghcr.io/richardsamuels/android-runner-image:sha-<full-commit-sha>`
 and updates `latest` only if that commit is still the tip of `master`.
 Use the digest printed by the push when updating ARC. Package visibility
 and pull access are managed in GHCR.
+
+## Shared build cache
+
+CI imports BuildKit cache metadata from the most recent `latest` image.
+The first build has no cache. Only a successful push to master updates
+the shared layers. Pull requests can reuse them without writing to GHCR.
+Forks pull anonymously and build from scratch when the package is private.
+
+BuildKit tracks each installer separately. Changing the smoke test or
+Gradle wrapper keeps the SDK layer reusable. The fresh-container smoke
+test always runs, even when every build step hits the cache. To use the
+same cache locally, run the following after authenticating to GHCR if
+the package is private.
+
+```sh
+make test CACHE_IMAGE=ghcr.io/richardsamuels/android-runner-image:latest
+```
